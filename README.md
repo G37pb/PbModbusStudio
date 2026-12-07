@@ -47,7 +47,7 @@ docs/               架构、使用说明、协议、硬件与测试说明
 
 ### Windows EXE
 
-正式发布后，从仓库右侧 **Releases** 下载 `PbModbusStudio-Windows-x64.zip`，核对同时提供的 `SHA256SUMS.txt` 后解压并运行 `PbModbusStudio.exe`。无需安装 Python。发布包附带第三方许可文本，请一并保留。
+从[GitHub Releases](https://github.com/G37pb/PbModbusStudio/releases/latest)下载 `PbModbusStudio-Windows-x64.zip`，核对同时提供的 `SHA256SUMS.txt` 后解压并运行 `PbModbusStudio.exe`。无需安装 Python。发布包附带第三方许可文本，请一并保留。
 
 开发快照不等同已发布版本；本文不虚构下载量、星标或已通过的云端 CI 结果。
 
@@ -115,4 +115,4 @@ EID041-G01官方资料确认的默认参数为地址1、9600、8N1；04读取零
 
 ## 许可证与第三方资源
 
-项目拟采用MIT，须仓库所有者确认后正式生效。第三方组件适用各自许可，见[第三方声明](THIRD_PARTY_NOTICES.md)。界面图形由程序绘制，系统字体仅引用名称、不分发字体文件。厂家资料仅链接，不包含PDF或驱动。
+项目自身源码采用[MIT许可证](LICENSE)。第三方组件适用各自许可，见[第三方声明](THIRD_PARTY_NOTICES.md)。界面图形由程序绘制，系统字体仅引用名称、不分发字体文件。厂家资料仅链接，不包含PDF或驱动。
