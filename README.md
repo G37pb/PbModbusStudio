@@ -56,6 +56,8 @@ docs/               架构、使用说明、协议、硬件与测试说明
 安装 Python 3.12（含 Tcl/Tk），在克隆后的项目根目录运行：
 
 ```powershell
+git clone https://github.com/G37pb/PbModbusStudio.git
+cd PbModbusStudio
 py -3.12 -m venv .venv
 .venv\Scripts\python.exe -m pip install -r requirements.txt
 .venv\Scripts\python.exe main.py
@@ -70,7 +72,7 @@ py -3.12 -m venv .venv
 build.bat
 ```
 
-当前本地完整套件为30项测试；[测试报告](docs/test-report.md)说明范围与限制。Actions在push/PR后使用Windows和Python3.12运行同一套件，实际云端结果以仓库Actions页面为准。
+完整套件30项，本地与[Windows Actions](https://github.com/G37pb/PbModbusStudio/actions/runs/47737080710)均已实际通过；[测试报告](docs/test-report.md)说明范围与限制。Actions在push/PR后使用Windows和Python3.12运行同一套件，实际云端结果以仓库Actions页面为准。
 
 ## 基本使用
 
