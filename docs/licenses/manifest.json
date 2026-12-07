@@ -1,0 +1,101 @@
+[
+  {
+    "component": "pyinstaller",
+    "version": "6.22.3",
+    "file": "pyinstaller-COPYING.txt",
+    "source": "Installed official Python distribution metadata",
+    "sha256": "0598064c7d2718e38d7914a7d08343b2fa008e3bea9ebba2aa7a6ffa5900dd64"
+  },
+  {
+    "component": "altgraph",
+    "version": "0.17.5",
+    "file": "altgraph-LICENSE",
+    "source": "Installed official Python distribution metadata",
+    "sha256": "6c194d6db0c64d45535d10c95142b9b0cda7b7dcc7f1ddee302b3d536f3dbe46"
+  },
+  {
+    "component": "packaging",
+    "version": "26.4",
+    "file": "packaging-LICENSE",
+    "source": "Installed official Python distribution metadata",
+    "sha256": "cad1ef5bd340d73e074ba614d26f7deaca5c7940c3d8c34852e65c4909686c48"
+  },
+  {
+    "component": "packaging",
+    "version": "26.4",
+    "file": "packaging-LICENSE.APACHE",
+    "source": "Installed official Python distribution metadata",
+    "sha256": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594"
+  },
+  {
+    "component": "packaging",
+    "version": "26.4",
+    "file": "packaging-LICENSE.BSD",
+    "source": "Installed official Python distribution metadata",
+    "sha256": "b70e7e9b742f1cc6f948b34c16aa39ffece94196364bc88ff0d2180f0028fac5"
+  },
+  {
+    "component": "pefile",
+    "version": "2024.8.26",
+    "file": "pefile-LICENSE",
+    "source": "Installed official Python distribution metadata",
+    "sha256": "b44409c067c6da52bfb54bb6624fb11a7b52157c3a13ae1400232f8196e86ad3"
+  },
+  {
+    "component": "pyinstaller-hooks-contrib",
+    "version": "2026.10",
+    "file": "pyinstaller-hooks-contrib-LICENSE",
+    "source": "Installed official Python distribution metadata",
+    "sha256": "91d0baaff00773038e72c0a1fc9d5d2d38706b7a2b9c04f34296608f931b9cd0"
+  },
+  {
+    "component": "pywin32-ctypes",
+    "version": "0.2.3",
+    "file": "pywin32-ctypes-LICENSE.txt",
+    "source": "Installed official Python distribution metadata",
+    "sha256": "dfa83b3e2709adfcdb838d9ad55823ca674abb780e60563d9dd9544ccbf785e9"
+  },
+  {
+    "component": "setuptools",
+    "version": "84.2.1",
+    "file": "setuptools-LICENSE",
+    "source": "Installed official Python distribution metadata",
+    "sha256": "86da0f01aeae46348a3c3d465195dc1ceccde79f79e87769a64b8da04b2a4741"
+  },
+  {
+    "component": "Python",
+    "file": "Python-LICENSE.txt",
+    "source": "Installed CPython distribution license",
+    "sha256": "e502c6b880ff58d614901495a9009c136539cd0b1e2a2abb8fc00b934c203419"
+  },
+  {
+    "component": "Tk",
+    "file": "Tk-LICENSE.txt",
+    "source": "Installed CPython distribution license",
+    "sha256": "0d1e4405f6273f091732764ed89b57066be63ce64869be6c71ea337dc4f2f9b5"
+  },
+  {
+    "component": "pyserial",
+    "file": "pyserial-LICENSE.txt",
+    "source": "https://raw.githubusercontent.com/pyserial/pyserial/v3.5/LICENSE.txt",
+    "sha256": "f91cb9813de6a5b142b8f7f2dede630b5134160aedaeaf55f4d6a7e2593ca3f3"
+  },
+  {
+    "component": "Tcl",
+    "file": "Tcl-LICENSE.txt",
+    "source": "https://raw.githubusercontent.com/tcltk/tcl/core-8-6-14/license.terms",
+    "sha256": "c0a69a2bfd757361ec7e6143973b103c90409316b49e9c88db26ad6388e79f16"
+  },
+  {
+    "component": "OpenSSL",
+    "file": "OpenSSL-LICENSE.txt",
+    "source": "https://raw.githubusercontent.com/openssl/openssl/openssl-3.0/LICENSE.txt",
+    "sha256": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a"
+  },
+  {
+    "component": "zlib",
+    "file": "zlib-LICENSE.txt",
+    "source": "https://raw.githubusercontent.com/madler/zlib/v1.3.1/LICENSE",
+    "sha256": "845efc77857d485d91fb3e0b884aaa929368c717ae8186b66fe1ed2495753243"
+  }
+]

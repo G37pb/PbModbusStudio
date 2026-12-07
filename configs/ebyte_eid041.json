@@ -1,0 +1,18 @@
+{
+  "model": "EID041-G01",
+  "source": "https://www.ebyte.com/product/2430.html",
+  "verified": {
+    "slave_id": 1,
+    "baud": 9600,
+    "format": "8N1",
+    "function": 4,
+    "start": 0,
+    "quantity": 2,
+    "scale": 0.1,
+    "temperature": "INT16",
+    "humidity": "UINT16",
+    "address_register": 10,
+    "restart_required": true
+  },
+  "address_write_enabled": true
+}
