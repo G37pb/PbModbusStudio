@@ -50,7 +50,7 @@ class ScrollResetTests(unittest.TestCase):
         a.connect();self.wait(lambda:a.transport is not None);a.timeout.set('20');a.start_poll();self.wait(lambda:len(a.latest.items)>=3)
         before=(len(a.latest.items),len(a.rows),len(a.records),a.transport);a.refresh()
         self.assertEqual((len(a.latest.items),len(a.rows),len(a.records),a.transport),before)
-        a.connect();self.wait(lambda:a.transport is None);self.assertFalse(a.poll)
+        a.connect();self.wait(lambda:a.transport is None and not a.pending and not a.closing_connection);self.assertFalse(a.poll)
         self.assertTrue(all(t.status=='已断开' for t in a.task_model.tasks.values()));self.assertTrue(a.history_keys)
         self.assertTrue(all(a.results.item(i,'values')[-1]=='历史数据' for i in a.results.get_children()))
         count=len(a.records);end=time.monotonic()+.2
