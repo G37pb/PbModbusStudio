@@ -180,7 +180,8 @@ class App(tk.Tk):
         except Exception as e: messagebox.showerror('参数错误',str(e))
     def edit_device(self):
         try:
-            sid=int(self.ds.get()); a=int(self.da.get(),0); v=int(self.dv.get(),0); delay=float(self.delay.get())/1000; drop=float(self.drop.get()); exc=int(self.exc.get()); assert 0<=a<256 and 0<=v<=65535 and 0<=drop<=1 and 0<=delay<=60 and 1<=exc<=255
+            sid=int(self.ds.get()); a=int(self.da.get(),0); v=int(self.dv.get(),0); delay=float(self.delay.get())/1000; drop=float(self.drop.get()); exc=int(self.exc.get())
+            if not 0<=a<=65535 or not 0<=v<=65535 or not 0<=drop<=1 or not 0<=delay<=60 or not 1<=exc<=255:raise ValueError('数值超出范围')
             with self.bank.lock:
                 d=self.bank.devices[sid]; table={'线圈':d.coils,'离散输入':d.discrete,'保持寄存器':d.holding,'输入寄存器':d.inputs}[self.table.get()]
                 if self.table.get() in ('线圈','离散输入') and v not in (0,1): raise ValueError('位数据只能为 0/1')

@@ -28,3 +28,5 @@ Logo、波浪和控件图形由本项目程序绘制，未从商业软件提取�
 Windows运行库受相应微软组件许可约束，不宣称MIT覆盖所有运行时二进制。仓库所有者已确认项目自身源码采用MIT。
 
 Python-LICENSE.txt包含Microsoft Distributable Code的分发约束。该部分不得移除版权、暗示微软背书、用于恶意/欺骗/违法软件或分发到非微软平台；后续分发者须保留相同保护要求。这些限制仅适用于该第三方代码，不适用于本项目自身MIT源码。
+
+本次Windows构建使用CPython 3.12.16；Python及Tk许可已同步为实际运行时随附文本。docs/licenses/bundled/保留锁定构建依赖随发行包提供的许可；pyserial 3.5的wheel未附许可文件，沿用清单中已核验的官方上游BSD许可。

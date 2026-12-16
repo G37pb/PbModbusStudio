@@ -1,6 +1,7 @@
 import threading, random, struct
 from dataclasses import dataclass, field
 from .crc16 import seal, valid
+from .address_space import SparseData, ADDRESS_COUNT
 
 @dataclass
 class Device:
@@ -10,10 +11,10 @@ class Device:
     fault: str='正常响应'
     drop: float=0.5
     exception: int=2
-    coils: list=field(default_factory=lambda:[0]*256)
-    discrete: list=field(default_factory=lambda:[0]*256)
-    holding: list=field(default_factory=lambda:[253,453]+[0]*254)
-    inputs: list=field(default_factory=lambda:[253,453]+[0]*254)
+    coils: SparseData=field(default_factory=SparseData)
+    discrete: SparseData=field(default_factory=SparseData)
+    holding: SparseData=field(default_factory=lambda:SparseData([253,453]))
+    inputs: SparseData=field(default_factory=lambda:SparseData([253,453]))
 
 class SlaveBank:
     def __init__(self): self.devices={i:Device() for i in (1,2,3)}; self.lock=threading.RLock()
@@ -31,7 +32,8 @@ class SlaveBank:
             limit={1:2000,2:2000,3:125,4:125,5:1,6:1,15:1968,16:123}.get(fc,0)
             if table is None: code=1
             elif count<1 or count>limit: code=3
-            elif a+count>len(table): code=2
+            elif a+count>ADDRESS_COUNT: code=2
+            elif fc in (1,2,3,4,5,6) and len(req)!=8: code=3
             elif fc in (1,2):
                 vals=table[a:a+n]; data=bytes(sum(vals[i+j]<<j for j in range(min(8,n-i))) for i in range(0,n,8)); body=bytes([len(data)])+data
             elif fc in (3,4): body=bytes([2*n])+struct.pack('>'+'H'*n,*table[a:a+n])

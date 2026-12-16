@@ -2,6 +2,7 @@ import tkinter as tk
 from tkinter import ttk,messagebox
 from datetime import datetime
 from core.slave import Device
+from core.address_space import SparseData, page_bounds
 from core.crc16 import crc16,seal,valid
 from .theme import COLORS as C
 from .frame_analysis import hex_bytes,analyze_frame
@@ -31,6 +32,16 @@ class ToolsPages:
         self.da=self.field(f,'零基地址','0',1,2);self.dv=self.field(f,'寄存器值','0',1,4)
         ttk.Button(f,text='应用数据 / 状态',command=self.edit_device).grid(row=1,column=6,padx=10)
         ttk.Label(edit,text='四类数据区独立；值支持十进制/0x，寄存器支持 -32768..65535，位数据仅 0/1。点击应用后生效。',style='Muted.TLabel').pack(anchor='w')
+        paging=ttk.Frame(edit);paging.pack(fill='x',pady=5)
+        self.register_start=self.field(paging,'起始 / 跳转地址','0',0,0)
+        ttk.Button(paging,text='跳转',command=self.jump_registers).grid(row=0,column=2,padx=5)
+        ttk.Button(paging,text='上一页',command=lambda:self.move_register_page(-1)).grid(row=0,column=3,padx=5)
+        ttk.Button(paging,text='下一页',command=lambda:self.move_register_page(1)).grid(row=0,column=4,padx=5)
+        ttk.Label(paging,text='每页项数').grid(row=0,column=5,padx=5)
+        self.register_page_size=tk.StringVar(value='64');self.register_page_start=0
+        sizes=ttk.Combobox(paging,textvariable=self.register_page_size,values=(16,32,64,128,256),state='readonly',width=6)
+        sizes.grid(row=0,column=6);sizes.bind('<<ComboboxSelected>>',lambda e:self.jump_registers())
+        self.register_range=tk.StringVar();ttk.Label(edit,textvariable=self.register_range,style='Muted.TLabel').pack(anchor='w')
         box=ttk.Frame(edit);box.pack(fill='x',pady=6);self.regtable=self.tree(box,('零基地址','显示编号','HEX','UINT16','INT16','寄存器值'),5);self.regtable.pack(side='left',fill='x',expand=True)
         sb=ttk.Scrollbar(box,orient='vertical',command=self.regtable.yview);sb.pack(side='right',fill='y');self.regtable.configure(yscrollcommand=sb.set);self.regtable.bind('<<TreeviewSelect>>',self.pick_register);self.regtable.bind('<Double-1>',self.pick_register)
         self.show_devices()
@@ -38,7 +49,7 @@ class ToolsPages:
         if not 1<=sid<=247:raise ValueError('ID 必须为 1..247')
         with self.bank.lock:
             if sid in self.bank.devices:raise ValueError('此虚拟从机 ID 已存在')
-            d=Device();d.holding=[0]*256;d.inputs=[0]*256;self.bank.devices[sid]=d
+            d=Device();d.holding=SparseData();d.inputs=SparseData();self.bank.devices[sid]=d
         self.slave_metrics[sid]=[0,0,0,'—'];self.show_devices();self.devtable.selection_set(str(sid));self.select_device()
     def add_device(self):
         try:self.add_virtual(int(self.ds.get(),0))
@@ -72,13 +83,27 @@ class ToolsPages:
             if not d:return
             self.online.set(d.online);self.enabled.set(d.fault_enabled);self.fault.set(d.fault);self.delay.set(str(d.delay*1000));self.drop.set(str(d.drop));self.exc.set(str(d.exception))
         self.show_registers()
+    def jump_registers(self):
+        try:
+            start,size=int(self.register_start.get(),0),int(self.register_page_size.get())
+            page_bounds(start,size)
+            self.register_page_start=start;self.show_registers()
+        except ValueError as e:messagebox.showerror('寄存器地址',str(e))
+    def move_register_page(self,direction):
+        size=int(self.register_page_size.get())
+        start=max(0,min(65535,self.register_page_start+direction*size))
+        if direction>0 and self.register_page_start+size>=65536:return
+        self.register_start.set(str(start));self.jump_registers()
     def show_registers(self):
         self.regtable.delete(*self.regtable.get_children())
+        start,stop=page_bounds(self.register_page_start,int(self.register_page_size.get()))
+        self.register_range.set(f'零基地址 {start}～{stop-1} / 0～65535；未设置值为 0。显示编号仅作参考，通讯使用零基地址。')
         with self.bank.lock:
             d=self.bank.devices.get(self.selected_slave)
             if not d:return
             name=self.table.get();values=getattr(d,AREAS[name]);base={'线圈':1,'离散输入':10001,'保持寄存器':40001,'输入寄存器':30001}[name]
-            for a,v in enumerate(values):self.regtable.insert('','end',iid=str(a),values=(f'0x{a:04X}',base+a,f'{v:04X}',v,v-65536 if v>=32768 else v,v))
+            for a in range(start,stop):
+                v=values[a];self.regtable.insert('','end',iid=str(a),values=(f'{a} / 0x{a:04X}',base+a,f'{v:04X}',v,v-65536 if v>=32768 else v,v))
     def pick_register(self,event=None):
         ids=self.regtable.selection()
         if ids:self.da.set(ids[0]);self.dv.set(str(self.regtable.item(ids[0],'values')[-1]))
@@ -87,10 +112,12 @@ class ToolsPages:
             sid=self.selected_slave
             if sid is None:raise ValueError('请先选择虚拟从机')
             a=int(self.da.get(),0);v=int(self.dv.get(),0);delay=float(self.delay.get())/1000;drop=float(self.drop.get());exc=int(self.exc.get())
-            if not 0<=a<256 or not -32768<=v<=65535 or not 0<=delay<=60 or not 0<=drop<=1 or not 1<=exc<=255:raise ValueError('数值超出范围')
+            if not 0<=a<=65535 or not -32768<=v<=65535 or not 0<=delay<=60 or not 0<=drop<=1 or not 1<=exc<=255:raise ValueError('地址须为 0..65535；请检查寄存器值及故障参数范围')
             if self.table.get() in ('线圈','离散输入') and v not in (0,1):raise ValueError('位数据仅允许 0/1')
             with self.bank.lock:
                 d=self.bank.devices[sid];getattr(d,AREAS[self.table.get()])[a]=v&65535;d.online=self.online.get();d.fault_enabled=self.enabled.get();d.fault=self.fault.get();d.delay=delay;d.drop=drop;d.exception=exc
+            if not self.register_page_start<=a<min(self.register_page_start+int(self.register_page_size.get()),65536):
+                self.register_page_start=a;self.register_start.set(str(a))
             self.show_devices();self.show_registers()
         except Exception as e:messagebox.showerror('虚拟从机配置',str(e))
     def slave_activity(self,data):
