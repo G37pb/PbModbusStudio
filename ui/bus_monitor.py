@@ -192,7 +192,7 @@ class BusMonitorUI:
             active=self.transport is not None and getattr(self,'mode',0)==2
             self.bus_state.set(('被动监听中' if active else '已停止监听')+' · 只读'+(' · 显示已暂停' if self.bus_paused else ''))
             self.bus_state_label.configure(foreground=C['success'] if active else C['muted'])
-            for key,value in {'requests':str(stats.get('requests',0)),'responses':str(stats.get('response_frames',0)),'crc':str(stats.get('crc_errors',0)),'missing':str(stats.get('not_observed',0)),'average':latency_text(times['average'],stats.get('responses',0)>0)+(' ms' if times['average'] is not None else ''),'tx':'0 字节'}.items():self.bus_cardvars[key].set(value)
+            for key,value in {'requests':str(stats.get('requests',0)),'responses':str(stats.get('response_frames',0)),'crc':str(stats.get('crc_errors',0)),'missing':str(stats.get('not_observed',0)),'average':latency_text(times['average'],stats.get('responses',0)>0,compact=True)+(' ms' if times['average'] is not None else ''),'tx':'0 字节'}.items():self.bus_cardvars[key].set(value)
             fmt=lambda k:latency_text(times[k],stats.get('responses',0)>0)
             self.bus_summary.set(f"异常 {stats.get('exceptions',0)}  ·  方向歧义 {stats.get('ambiguous',0)}  ·  孤立应答 {stats.get('orphans',0)}  ·  淘汰帧 {stats.get('evicted_frames',0)}  ·  跟踪超限 {stats.get('tracking_dropped',0)}  ·  无法准确测量 {stats.get('unmeasurable_timing',0)}  ·  最近 / 最小 / 最大耗时 {fmt('last')} / {fmt('minimum')} / {fmt('maximum')} ms\n请求数含候选请求；应答卡片不含方向歧义候选。时间为上位机观测值；未观测到应答不代表真实主站超时。")
             self.bus_aux_tooltip.text=self.bus_summary.get()

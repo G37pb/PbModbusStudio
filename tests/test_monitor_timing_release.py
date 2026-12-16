@@ -53,7 +53,7 @@ class MonitorTimingUITests(unittest.TestCase):
         try:
             req,res=h.EngineTests().pair();a.bus_engine=MonitorEngine();a.bus_engine.feed(req+res,1);a.refresh_monitor()
             self.assertIn('无法准确测量',a.bus_transactions.item('1','values'))
-            self.assertEqual(a.bus_cardvars['average'].get(),'无法准确测量')
+            self.assertEqual(a.bus_cardvars['average'].get(),'无法测量')
             raw,tx=a.filtered_monitor();text=export_chinese(raw,tx)
             self.assertIn('无法准确测量响应耗时',text);self.assertNotIn('0.00',text)
         finally:h.UITests().finish(a)
@@ -67,3 +67,31 @@ class MonitorTimingUITests(unittest.TestCase):
                 self.assertAlmostEqual(a.bus_engine.gap,.075)
                 self.assertEqual(h.SpySerial.instances[-1].calls.count('WRITE'),0)
             finally:h.UITests().finish(a)
+
+    def test_unmeasurable_card_fits_small_high_dpi_window(self):
+        import subprocess,sys
+        child=r"""
+import tkinter as tk,serial,time
+serial.Serial=lambda *a,**k: (_ for _ in ()).throw(AssertionError('No physical serial'))
+original=tk.Tk.__init__
+def init(self,*a,**k):original(self,*a,**k);self.tk.call('tk','scaling',2)
+tk.Tk.__init__=init
+from ui.sakura import App
+from core.bus_monitor import MonitorEngine
+from core.modbus_rtu import request
+from core.crc16 import seal
+import ui.main_window
+ui.main_window.ports=lambda:[]
+a=App()
+try:
+ a.geometry('1366x768');a.select_page(4);a.bus_engine=MonitorEngine();a.bus_engine.feed(request(7,3,128,1)+seal(bytes([7,3,2,0,42])),1);a.refresh_monitor()
+ for _ in range(5):a.update();time.sleep(.02)
+ label=a.bus_number_labels[4];assert label.winfo_width()>=label.winfo_reqwidth(),(label.winfo_width(),label.winfo_reqwidth())
+finally:
+ a.close()
+ for _ in range(20):
+  try:a.update();time.sleep(.01)
+  except tk.TclError:break
+"""
+        result=subprocess.run([sys.executable,'-B','-c',child],capture_output=True,text=True,timeout=25)
+        self.assertEqual(result.returncode,0,result.stdout+result.stderr)
