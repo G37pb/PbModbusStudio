@@ -9,11 +9,12 @@ class ScrollPage(ttk.Frame):
         self.canvas.pack(side='left',fill='both',expand=True)
         bar=ttk.Scrollbar(self,orient='vertical',command=self.canvas.yview);bar.pack(side='right',fill='y')
         self.canvas.configure(yscrollcommand=bar.set)
+        self.fit_height=False
         self.content=ttk.Frame(self.canvas);self.item=self.canvas.create_window(0,0,window=self.content,anchor='nw')
         self.content.bind('<Configure>',self.resize);self.canvas.bind('<Configure>',self.resize)
     def resize(self,event=None):
         if not self.winfo_exists():return
-        self.canvas.itemconfigure(self.item,width=self.canvas.winfo_width(),height=max(self.content.winfo_reqheight(),self.canvas.winfo_height()))
+        self.canvas.itemconfigure(self.item,width=self.canvas.winfo_width(),height=self.canvas.winfo_height() if self.fit_height else max(self.content.winfo_reqheight(),self.canvas.winfo_height()))
         self.canvas.configure(scrollregion=self.canvas.bbox('all'))
 
 class WheelRouter:

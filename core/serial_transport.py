@@ -14,7 +14,7 @@ class SerialTransport:
     def write(self,data): self.serial.write(data); self.serial.flush()
     def drain(self,duration):
         end=time.monotonic()+duration
-        while time.monotonic()<end: self.read()
+        while time.monotonic()<end and not getattr(self,'cancelled',lambda:False)(): self.read()
         self.serial.reset_input_buffer()
     def close(self): self.serial.close()
 

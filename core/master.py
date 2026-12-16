@@ -8,8 +8,8 @@ class CommunicationFailure(TimeoutError):
         self.result=result;super().__init__(result+('：'+detail if detail else ''))
 
 class Master:
-    def __init__(self,transport,log=lambda *a:None,diagnostic=lambda *a:None,progress=lambda *a:None):
-        self.transport=transport;self.log=log;self.diagnostic=diagnostic;self.progress=progress
+    def __init__(self,transport,log=lambda *a:None,diagnostic=lambda *a:None,progress=lambda *a:None,cancelled=lambda:False):
+        self.cancelled=cancelled;self.transport=transport;self.log=log;self.diagnostic=diagnostic;self.progress=progress
         self.stats=Counter();self.times=[];self.quarantine=False
     def note(self,result,frame=b'',detail='',ms=0):self.diagnostic(result,frame,detail,ms)
     def transact(self,req,timeout=1,retries=0):
@@ -18,10 +18,12 @@ class Master:
         last='响应超时'
         try:
             for attempt in range(retries+1):
+                if self.cancelled():raise ValueError("Role changed: transaction cancelled")
                 self.stats['尝试']+=1
                 if attempt:self.progress('正在重试',req[0],attempt);self.note('重试',detail=f'从机 {req[0]}，重试 {attempt}/{retries}')
                 # 保留原帧间隔，以及超时后一个超时窗口的迟到帧隔离。
                 self.transport.drain(timeout if self.quarantine else self.transport.gap);self.quarantine=False
+                if self.cancelled():raise ValueError('Role changed: transaction cancelled')
                 self.progress('正在发送',req[0],attempt);start=time.monotonic()
                 self.transport.write(req);self.stats['发送']+=1;self.log('TX',req,0)
                 self.progress('等待响应',req[0],attempt);buffer=bytearray();received_at=start;last='响应超时';exception=False;saved_exception=None
@@ -52,6 +54,7 @@ class Master:
                     self.stats['最小耗时']=min(self.stats.get('最小耗时',elapsed),elapsed);self.stats['最大耗时']=max(self.stats.get('最大耗时',elapsed),elapsed)
                     self.note('执行成功',detail=f'从机 {req[0]}，事务成功',ms=elapsed);return values
                 while time.monotonic()-start<timeout:
+                    if self.cancelled():raise ValueError("Role changed: transaction cancelled")
                     chunk=self.transport.read()
                     if chunk:buffer.extend(chunk);received_at=time.monotonic()
                     while len(buffer)>=4:
