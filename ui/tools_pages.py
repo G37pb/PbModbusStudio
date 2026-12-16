@@ -1,3 +1,4 @@
+from core.numbers import parse_int
 import tkinter as tk
 from tkinter import ttk,messagebox
 from datetime import datetime
@@ -52,7 +53,7 @@ class ToolsPages:
             d=Device();d.holding=SparseData();d.inputs=SparseData();self.bank.devices[sid]=d
         self.slave_metrics[sid]=[0,0,0,'—'];self.show_devices();self.devtable.selection_set(str(sid));self.select_device()
     def add_device(self):
-        try:self.add_virtual(int(self.ds.get(),0))
+        try:self.add_virtual(parse_int(self.ds.get()))
         except Exception as e:messagebox.showerror('虚拟从机',str(e))
     def delete_devices(self):
         ids=[int(i) for i in self.devtable.selection()]
@@ -85,7 +86,7 @@ class ToolsPages:
         self.show_registers()
     def jump_registers(self):
         try:
-            start,size=int(self.register_start.get(),0),int(self.register_page_size.get())
+            start,size=parse_int(self.register_start.get()),int(self.register_page_size.get())
             page_bounds(start,size)
             self.register_page_start=start;self.show_registers()
         except ValueError as e:messagebox.showerror('寄存器地址',str(e))
@@ -111,7 +112,7 @@ class ToolsPages:
         try:
             sid=self.selected_slave
             if sid is None:raise ValueError('请先选择虚拟从机')
-            a=int(self.da.get(),0);v=int(self.dv.get(),0);delay=float(self.delay.get())/1000;drop=float(self.drop.get());exc=int(self.exc.get())
+            a=parse_int(self.da.get());v=parse_int(self.dv.get());delay=float(self.delay.get())/1000;drop=float(self.drop.get());exc=int(self.exc.get())
             if not 0<=a<=65535 or not -32768<=v<=65535 or not 0<=delay<=60 or not 0<=drop<=1 or not 1<=exc<=255:raise ValueError('地址须为 0..65535；请检查寄存器值及故障参数范围')
             if self.table.get() in ('线圈','离散输入') and v not in (0,1):raise ValueError('位数据仅允许 0/1')
             with self.bank.lock:

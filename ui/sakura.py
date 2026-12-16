@@ -1,3 +1,5 @@
+from .bus_monitor import BusMonitorUI
+from core.numbers import parse_int
 import tkinter as tk
 from tkinter import ttk, messagebox
 import queue, threading, math
@@ -15,33 +17,37 @@ class StripeTree(ttk.Treeview):
         if not kwargs.get('tags'): kwargs['tags']=('even' if len(self.get_children())%2==0 else 'odd',)
         return super().insert(*args,**kwargs)
 
-class App(ToolsPages,Legacy):
+class App(BusMonitorUI,ToolsPages,Legacy):
     def __init__(self):
-        tk.Tk.__init__(self); self.title('PbModbus Studio - 工业通信调试'); self.geometry('1440x1000'); self.minsize(1120,780); self.configure(bg=C['bg'])
+        tk.Tk.__init__(self); self.title('PbModbus Studio - 工业通信调试'); self.geometry('1440x1000'); self.minsize(1040,650); self.configure(bg=C['bg'])
         self.events=queue.Queue(); self.jobs=queue.Queue(); self.stop=threading.Event(); self.bank=SlaveBank(); self.transport=None; self.controller=None; self.poll=False; self.rows=[]; self.records=[]; self.paused=False; self.preset_enabled=False; self.pending=False
         self.task_model=PollingTasks(); self.latest=LatestResults(); self.inflight=False; self.poll_timer=None; self.resetting=False; self.closing_connection=False; self.history_keys=set()
         apply(self); self.brand()
         conn=self.panel(self,'▣  串口管理'); conn.pack(fill='x',padx=16,pady=(0,8)); row=ttk.Frame(conn); row.pack(fill='x')
         self.port=tk.StringVar(value='内存模拟（非真实硬件）'); self.portbox=ttk.Combobox(row,textvariable=self.port,width=35,state='readonly'); self.portbox.grid(row=0,column=0,padx=(0,12))
+        self.serial_heading=conn.winfo_children()[0]
         self.config_widgets=[self.portbox]
         for col,(label,name,value,values) in enumerate([('波特率','baud','9600',['4800','9600','19200','38400','57600','115200']),('数据位','bits','8',['7','8']),('校验','parity','N',['N','E','O']),('停止位','stops','1',['1','1.5','2'])]):
             ttk.Label(row,text=label).grid(row=0,column=1+col*2,padx=8); var=tk.StringVar(value=value); setattr(self,name,var); box=ttk.Combobox(row,textvariable=var,values=values,width=9,state='readonly'); box.grid(row=0,column=2+col*2); self.config_widgets.append(box)
         bar=ttk.Frame(conn); bar.pack(fill='x',pady=(8,0)); self.refresh_button=ttk.Button(bar,text='扫描串口',command=self.refresh); self.refresh_button.pack(side='left',padx=(0,12)); Tooltip(self.refresh_button,"重新扫描电脑当前可用的COM串口设备。")
         self.connect_button=ttk.Button(bar,text='♧  连接 / 断开',style='Primary.TButton',command=self.connect); self.connect_button.pack(side='left')
+        self.serial_action_bar=bar
         self.status=tk.StringVar(value='● 未连接'); self.active_port=tk.StringVar(); self.device_description=tk.StringVar(value='默认不连接，不自动发送'); self.mode_text=tk.StringVar(value='模式：主站')
         for var in (self.status,self.active_port,self.mode_text,self.device_description): ttk.Label(bar,textvariable=var,style='Status.TLabel' if var is self.status else 'Muted.TLabel').pack(side='left',padx=12)
         nav=ttk.Frame(self); nav.pack(fill='x',padx=16,pady=(0,6)); self.nav=[]
         self.tabs=ttk.Notebook(self); self.tabs.pack_forget()
         # 页面由独立导航控制，避免 ttk 原生标签选中时下沉缩小。
         self.body=ttk.Frame(self); self.body.pack(fill='both',expand=True,padx=16)
-        self.pages=[ScrollPage(self.body,C['bg']) for _ in range(4)]
-        self.mp,self.sp,self.cp,self.ap=[p.content for p in self.pages]
+        self.pages=[ScrollPage(self.body,C['bg']) for _ in range(5)]
+        self.pages[4].fit_height=True
+        self.mp,self.sp,self.cp,self.ap,self.bp=[p.content for p in self.pages]
         self.wheel_router=WheelRouter(self)
-        for i,(page,label) in enumerate(zip((self.mp,self.sp,self.cp,self.ap),('▣  主站 Master','⑂  从站 Slave','⊕  CRC16','⌘  报文分析'))):
+        for i,(page,label) in enumerate(zip((self.mp,self.sp,self.cp,self.ap,self.bp),('▣  主站 Master','⑂  从站 Slave','⊕  CRC16','⌘  报文分析','◉  Monitor 监听'))):
             self.tabs.add(ttk.Frame(self.tabs),text=label)
             button=tk.Button(nav,text=label,bd=1,relief='flat',command=lambda n=i:self.select_page(n),cursor='hand2'); button.pack(side='left',anchor='s',padx=(0,5)); self.nav.append(button)
-        self.master_ui(); self.slave_ui(); self.crc_ui(); self.analysis_ui()
+        self.master_ui(); self.slave_ui(); self.crc_ui(); self.analysis_ui(); self.monitor_ui()
         logs=self.panel(self,'▥  通信报文日志'); logs.pack(side='bottom',fill='x',padx=16,pady=(5,8),before=self.body)
+        self.common_logs=logs.master
         toolbar=ttk.Frame(logs); toolbar.pack(fill='x',pady=(0,6))
         for label,cmd in [('Ⅱ 暂停 / 恢复显示',self.pause),('▤ 清空日志',self.clear),('▣ 复制选中报文',self.copy),('⇥ 导出 TXT',lambda:self.export(False)),('⇥ 导出 CSV',lambda:self.export(True))]: ttk.Button(toolbar,text=label,command=cmd).pack(side='left',padx=(0,8))
         self.monitor=self.tree(logs,('时间','方向','完整 HEX 报文','长度','CRC','耗时 ms','解释'),2); self.monitor.pack(fill='x'); self.monitor.column('时间',width=165); self.monitor.column('完整 HEX 报文',width=420); self.monitor.column('解释',width=230)
@@ -51,19 +57,34 @@ class App(ToolsPages,Legacy):
         self.refresh_tasks(); self.redraw_results()
         self.refresh(); self.select_page(0); self.protocol('WM_DELETE_WINDOW',self.close); threading.Thread(target=self.worker,daemon=True).start(); self.after(50,self.pump)
     def brand(self):
-        canvas=tk.Canvas(self,height=76,bg='#FFF0F7',highlightthickness=0); canvas.pack(fill='x',pady=(0,6))
+        # Preserve the public brand artwork on every page; never borrow its height.
+        scale=max(.75,float(self.tk.call('tk','scaling'))/(96/72))
+        self.brand_scale=scale
+        height=math.ceil(90*scale)
+        frame=self.brand_frame=tk.Frame(self,height=height,bg='#FFF0F7')
+        frame.pack(fill='x',pady=(0,6));frame.pack_propagate(False)
+        canvas=self.brand_canvas=tk.Canvas(frame,height=height,bg='#FFF0F7',highlightthickness=0)
+        canvas.pack(fill='both',expand=True)
         def paint(event):
-            canvas.delete('all'); w=event.width
+            canvas.delete('all');w=event.width
             for n in range(3):
-                points=[w*.55,90]+[v for x in range(int(w*.55),w+30,20) for v in (x,35+n*14+22*math.sin(x/125+n))]+[w,90]
-                canvas.create_polygon(points,fill=['#FBE4EF','#F8DBE9','#F4D2E3'][n],smooth=True,outline='')
-            canvas.create_polygon(30,20,66,20,72,26,72,62,66,68,30,68,24,62,24,26,fill=C['primary'],smooth=True)
-            canvas.create_line(36,54,48,32,60,54,36,54,fill='white',width=2)
-            for x,y in ((36,54),(48,32),(60,54)): canvas.create_oval(x-3,y-3,x+3,y+3,fill='white',outline='')
-            canvas.create_text(90,29,text='PbModbus Studio',font=('Segoe UI',26,'bold'),fill=C['text'],anchor='w')
-            canvas.create_text(92,64,text='串口管理 · Modbus 通信调试 · 报文分析 · 工业设备联调',font=('Microsoft YaHei UI',10),fill=C['text'],anchor='w')
-            for x,h in ((w-140,26),(w-115,44),(w-86,32),(w-55,65),(w-35,65)):
-                canvas.create_rectangle(x,85-h,x+14,85,fill='#EDB9D0',outline='')
+                points=[w*.55,90*scale]+[v for x in range(int(w*.55),w+30,20) for v in (x,(35+n*14+22*math.sin(x/(125*scale)+n))*scale)]+[w,90*scale]
+                canvas.create_polygon(points,fill=['#FBE4EF','#F8DBE9','#F4D2E3'][n],smooth=True,outline='',tags='brand_background')
+            coords=(30,20,66,20,72,26,72,62,66,68,30,68,24,62,24,26)
+            canvas.create_polygon(*(v*scale for v in coords),fill=C['primary'],smooth=True,tags='brand_logo')
+            canvas.create_line(*(v*scale for v in (36,54,48,32,60,54,36,54)),fill='white',width=2*scale,tags='brand_logo')
+            for x,y in ((36,54),(48,32),(60,54)):
+                canvas.create_oval((x-3)*scale,(y-3)*scale,(x+3)*scale,(y+3)*scale,fill='white',outline='',tags='brand_logo')
+            title=canvas.create_text(90*scale,29*scale,text='PbModbus Studio',font=('Segoe UI',26,'bold'),fill=C['text'],anchor='w',tags='brand_title')
+            subtitle=canvas.create_text(92*scale,64*scale,text='串口管理 · Modbus 通信调试 · 报文分析 · 工业设备联调',font=('Microsoft YaHei UI',10),fill=C['text'],anchor='w',tags='brand_subtitle')
+            box=canvas.bbox(title)
+            if box[1]<8*scale:canvas.move(title,0,8*scale-box[1])
+            title_box=canvas.bbox(title);sub_box=canvas.bbox(subtitle)
+            if sub_box[1]<title_box[3]+4*scale:canvas.move(subtitle,0,title_box[3]+4*scale-sub_box[1])
+            for x,h in ((w-140*scale,26),(w-115*scale,44),(w-86*scale,32),(w-55*scale,65),(w-35*scale,65)):
+                canvas.create_rectangle(x,(85-h)*scale,x+14*scale,85*scale,fill='#EDB9D0',outline='',tags='brand_background')
+            required=math.ceil(max(90*scale,canvas.bbox('brand_subtitle')[3]+8*scale))
+            if int(frame.cget('height'))!=required:frame.configure(height=required);canvas.configure(height=required)
         canvas.bind('<Configure>',paint)
     def panel(self,parent,title):
         outer=tk.Frame(parent,bg=C['bg'])
@@ -77,6 +98,21 @@ class App(ToolsPages,Legacy):
         p.pack=outer.pack
         return p
     def select_page(self,index):
+        if index==4:
+            self.desired_monitor=True
+            if self.transport and getattr(self,'mode',0)!=2:self.stop_monitor()
+            elif self.pending:self.role_blocked=True
+        elif index in (0,1):
+            was_monitor=getattr(self,'desired_monitor',False)
+            self.desired_monitor=False
+            if (self.transport and getattr(self,'mode',0)==2) or (self.pending and was_monitor):self.stop_monitor()
+        if hasattr(self,'common_logs'):
+            if index==4:self.common_logs.pack_forget()
+            elif not self.common_logs.winfo_manager():self.common_logs.pack(side='bottom',fill='x',padx=16,pady=(5,8),before=self.body)
+        if hasattr(self,'serial_action_bar'):
+            if index==4:self.serial_action_bar.pack_forget()
+            elif not self.serial_action_bar.winfo_manager():self.serial_action_bar.pack(fill='x',pady=(8,0))
+        if index!=4 and hasattr(self,'serial_heading') and not self.serial_heading.winfo_manager():self.serial_heading.pack(anchor='w',pady=(0,5),before=self.serial_heading.master.winfo_children()[1])
         self.tabs.select(index)
         for i,page in enumerate(self.pages):
             page.pack_forget()
@@ -131,6 +167,10 @@ class App(ToolsPages,Legacy):
         for label,var in (('',self.sample_source),('  响应 ',self.latency),('  CRC ',self.crc_status)): ttk.Label(meta,text=label).pack(side='left'); ttk.Label(meta,textvariable=var,style='Muted.TLabel').pack(side='left')
         ttk.Label(result,textvariable=self.stats,style='Muted.TLabel').pack(anchor='w')
     def connect(self):
+        if self.tabs.index('current')==4:
+            if self.transport:self.stop_monitor()
+            else:self.start_monitor()
+            return
         if self.pending or self.resetting:return
         if not self.transport and self.tabs.index('current')==1:
             if not messagebox.askyesno('启用虚拟从站服务','请确认总线上没有相同地址的真实从机，避免响应冲突。是否启用从站服务？'):return
@@ -140,6 +180,14 @@ class App(ToolsPages,Legacy):
         self.pending=True; self.connect_button.state(['disabled'])
         super().connect()
     def connection_display(self,data):
+        if self.transport and getattr(self,'mode',0)==2:
+            self.closing_connection=False;self.pending=False
+            self.connect_button.state(['!disabled'])
+            self.status.set('Monitor???? ? ???? ? ????0??')
+            self.active_port.set(self.port.get());self.mode_text.set('Monitor')
+            self.device_description.set('??????????????')
+            for widget in self.config_widgets:widget.state(['disabled'])
+            return
         self.closing_connection=False
         if not self.transport:
             self.mark_disconnected(preserve_serial_error='设备拔出' in str(data))
@@ -162,7 +210,8 @@ class App(ToolsPages,Legacy):
         self.update_service()
         self.run_status.set('已停止' if opened else '未连接')
     def enqueue(self,req,a,task_id=None):
-        if self.resetting or self.closing_connection:return
+        if self.resetting or self.closing_connection or getattr(self,'role_blocked',False):return
+        if getattr(self,'mode',0)==2:raise ValueError('Monitor只读模式不允许发送请求')
         digits=int(self.decimals.get())
         if not 0<=digits<=8:raise ValueError('小数位应为 0..8')
         self.jobs.put(('request',(req,a,float(self.timeout.get())/1000,int(self.retry.get()),self.kind.get(),self.order.get(),float(self.scale.get()),self.unit.get(),task_id)))
@@ -253,13 +302,13 @@ class App(ToolsPages,Legacy):
         variables=[]
         for row,(label,value) in enumerate(zip(('从机地址','读取功能码','零基地址','数量','周期 ms'),task.config)):variables.append(self.field(dialog,label,str(value),row,0))
         def save():
-            try:self.task_model.edit(id,tuple(int(v.get(),0) for v in variables)); self.refresh_tasks(); dialog.destroy()
+            try:self.task_model.edit(id,tuple(parse_int(v.get()) for v in variables)); self.refresh_tasks(); dialog.destroy()
             except Exception as e:messagebox.showerror('轮询任务',str(e),parent=dialog)
         ttk.Button(dialog,text='保存',command=save).grid(row=5,column=1,pady=10)
     def start_poll(self):
         try:
             if self.poll or self.resetting or self.closing_connection:return
-            if not self.transport or self.mode==1:raise ValueError('请先连接主站串口或内存模拟')
+            if not self.transport or self.mode!=0 or getattr(self,'role_blocked',False):raise ValueError('请先连接主站串口或内存模拟')
             if self.poll_timer is not None:self.after_cancel(self.poll_timer); self.poll_timer=None
             if not self.task_model.tasks:self.task_model.add((*self.params(),int(self.period.get()))); self.refresh_tasks()
             for t in self.task_model.tasks.values():t.due=0

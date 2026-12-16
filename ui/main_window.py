@@ -1,3 +1,6 @@
+from core.bus_monitor import MonitorEngine
+from core.passive_serial import PassiveSerial
+from core.numbers import parse_int
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog, simpledialog
 import threading, queue, time, csv
@@ -123,10 +126,10 @@ class App(tk.Tk):
         for label,var in [('倍率',self.scale),('单位',self.unit)]: ttk.Label(f,text=label).pack(side='left',padx=5); ttk.Entry(f,textvariable=var,width=8).pack(side='left')
         self.results=self.tree(resultgroup,('从机','零基地址','显示编号','HEX','UINT16','INT16','解析结果'),height=3); self.results.pack(fill='both',expand=True,pady=5)
         self.stats=tk.StringVar(value='尚未通信'); ttk.Label(resultgroup,textvariable=self.stats,style='Muted.TLabel').pack(anchor='w',pady=(5,0))
-    def params(self): return (int(self.sid.get(),0),int(self.fc.get(),0),int(self.addr.get(),0),int(self.qty.get(),0))
+    def params(self): return (parse_int(self.sid.get()),parse_int(self.fc.get()),parse_int(self.addr.get()),parse_int(self.qty.get()))
     def execute(self):
         try:
-            sid,fc,a,n=self.params(); vals=[int(v.strip(),0) for v in self.values.get().split(',')] if fc in (5,6,15,16) else None; req=request(sid,fc,a,n,vals)
+            sid,fc,a,n=self.params(); vals=[parse_int(v.strip()) for v in self.values.get().split(',')] if fc in (5,6,15,16) else None; req=request(sid,fc,a,n,vals)
             if vals is not None and not messagebox.askyesno('确认真实设备写入',f'从机 {sid}，零基地址 {a}\n完整报文：{req.hex(" ").upper()}\n仅连接一个待配置设备。确认发送？'): return
             self.enqueue(req,a)
         except Exception as e: messagebox.showerror('参数错误',str(e))
@@ -180,7 +183,7 @@ class App(tk.Tk):
         except Exception as e: messagebox.showerror('参数错误',str(e))
     def edit_device(self):
         try:
-            sid=int(self.ds.get()); a=int(self.da.get(),0); v=int(self.dv.get(),0); delay=float(self.delay.get())/1000; drop=float(self.drop.get()); exc=int(self.exc.get())
+            sid=int(self.ds.get()); a=parse_int(self.da.get()); v=parse_int(self.dv.get()); delay=float(self.delay.get())/1000; drop=float(self.drop.get()); exc=int(self.exc.get())
             if not 0<=a<=65535 or not 0<=v<=65535 or not 0<=drop<=1 or not 0<=delay<=60 or not 1<=exc<=255:raise ValueError('数值超出范围')
             with self.bank.lock:
                 d=self.bank.devices[sid]; table={'线圈':d.coils,'离散输入':d.discrete,'保持寄存器':d.holding,'输入寄存器':d.inputs}[self.table.get()]
@@ -204,26 +207,50 @@ class App(tk.Tk):
     def worker(self):
         slaveframer=Framer(False)
         while not self.stop.is_set():
+            cmd=None
             try:
                 try: cmd,arg=self.jobs.get(timeout=.01)
                 except queue.Empty:
-                    if self.transport and getattr(self,'mode',0)==1:
+                    if self.transport and getattr(self,'mode',0)==2:
+                        self.bus_engine.feed(self.transport.read());self.bus_engine.tick()
+                    if self.transport and getattr(self,'mode',0)==1 and not getattr(self,'role_blocked',False):
                         for req in slaveframer.feed(self.transport.read()):
                             self.log('RX',req,0); self.events.put(('slave_activity',(req[0],None,False))); res,delay=self.bank.handle(req)
-                            if res and not self.stop.wait(delay):
+                            if res and not self.stop.wait(delay) and not getattr(self,'role_blocked',False):
                                 self.transport.write(res); self.log('TX',res,delay*1000); self.events.put(('slave_activity',(req[0],True,len(res)>1 and bool(res[1]&128))))
                     continue
                 if cmd=='reset_data':
                     self.events.put(('reset_done',arg));continue
                 if cmd=='disconnect':
+                    if getattr(self,'mode',0)==2 and self.bus_engine:self.bus_engine.finish('stopped')
+                    self.controller=None
                     if self.transport: self.transport.close()
                     self.transport=None; self.events.put(('status','● 未连接')); continue
                 if cmd=='connect':
-                    name,baud,bits,parity,stops,mode=arg; mode=1 if mode==1 else 0; self.mode=mode; slaveframer=Framer(False)
-                    self.transport=MemoryTransport(self.bank) if name.startswith('内存') else SerialTransport(self.portmap[name],baud,bits,parity,stops)
-                    self.controller=Master(self.transport,self.log,lambda *args:self.events.put(('diagnostic',args)),lambda *args:self.events.put(('progress',args))); self.events.put(('status',(name,mode)))
+                    name,baud,bits,parity,stops,mode=arg[:6]
+                    mode=mode if mode in (1,2) else 0
+                    if self.transport:self.transport.close()
+                    self.transport=None;self.controller=None
+                    if getattr(self,'desired_monitor',False) and mode!=2:
+                        self.events.put(('status','Role transition cancelled old connection'));continue
+                    if mode==2 and (getattr(self,'monitor_stop_requested',False) or not getattr(self,'desired_monitor',True)):
+                        self.events.put(('status','Monitor connection cancelled'));continue
+                    self.mode=mode;slaveframer=Framer(False)
+                    if mode==2:
+                        if name.startswith('内存'):raise ValueError('Monitor requires a passive receive endpoint')
+                        self.bus_engine=MonitorEngine(baud,bits,parity,stops,wait=arg[6] if len(arg)>6 else .1,usb_tolerance=arg[7] if len(arg)>7 else .06)
+                        self.transport=PassiveSerial(self.portmap[name],baud,bits,parity,stops)
+                        if getattr(self,'monitor_stop_requested',False):
+                            self.transport.close();self.transport=None;self.bus_engine.finish('stopped')
+                            self.events.put(('status','Monitor connection cancelled'));continue
+                    else:
+                        self.transport=MemoryTransport(self.bank) if name.startswith('内存') else SerialTransport(self.portmap[name],baud,bits,parity,stops)
+                        self.controller=Master(self.transport,self.log,lambda *args:self.events.put(('diagnostic',args)),lambda *args:self.events.put(('progress',args)),cancelled=lambda:getattr(self,'role_blocked',False) or self.stop.is_set())
+                        self.transport.cancelled=self.controller.cancelled
+                    self.role_blocked=False
+                    self.events.put(('status',(name,mode)))
                 if cmd=='request':
-                    if not self.transport or self.mode==1: raise ValueError('请先在主站页连接串口')
+                    if not self.transport or self.mode!=0 or getattr(self,'role_blocked',False): raise ValueError('请先在主站页连接串口')
                     req,a,timeout,retry,kind,order,scale,unit=arg[:8]
                     task_id=arg[8] if len(arg)>8 else None
                     self.events.put(('operation',(req,a,task_id)))
@@ -240,9 +267,11 @@ class App(tk.Tk):
             except Exception as e:
                 if cmd=='request' and hasattr(self,'inflight'):self.inflight=False
                 if isinstance(e,OSError) and not isinstance(e,TimeoutError):
+                    if getattr(self,'mode',0)==2 and self.bus_engine:self.bus_engine.finish('disconnected')
                     if self.transport: self.transport.close()
                     self.transport=None; self.events.put(('status','● 串口断开 / 设备拔出'))
                 self.events.put(('error',str(e)))
+        if getattr(self,'mode',0)==2 and self.bus_engine:self.bus_engine.finish('stopped')
         if self.transport: self.transport.close()
     def pump(self):
         for _ in range(200):
