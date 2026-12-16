@@ -33,8 +33,8 @@ REASONS = {
  'Expected decimal integer or 0x-prefixed hexadecimal':'请输入十进制整数或带0x前缀的十六进制整数',
 }
 
-def latency_text(value, response=False):
-    if value is None:return '无法准确测量' if response else '—'
+def latency_text(value, response=False, compact=False):
+    if value is None:return ('无法测量' if compact else '无法准确测量') if response else '—'
     return '<0.01' if 0 < value < .005 else f'{value:.2f}'
 
 
