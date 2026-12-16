@@ -1,4 +1,4 @@
-# PbModbus Studio
+# PbModbus Studio v1.1.0
 
 轻量级、开源的 Modbus RTU 工业通信调试工具，提供主站、多虚拟从站、故障注入、CRC16 计算及报文分析。
 
@@ -72,7 +72,7 @@ py -3.12 -m venv .venv
 build.bat
 ```
 
-完整套件30项，本地与[Windows Actions](https://github.com/G37pb/PbModbusStudio/actions/runs/47737080710)均已实际通过；[测试报告](docs/test-report.md)说明范围与限制。Actions在push/PR后使用Windows和Python3.12运行同一套件，实际云端结果以仓库Actions页面为准。
+v1.1.0: all 38 automated software/simulated-endpoint tests passed locally. Check the release PR for GitHub Actions results; historical v1.0.0 CI does not cover v1.1.0.
 
 ## 基本使用
 
@@ -108,7 +108,7 @@ EID041-G01官方资料确认的默认参数为地址1、9600、8N1；04读取零
 
 - Windows USB缓冲/线程调度时间不是总线硬件时序；分析硬件间隔请使用逻辑分析仪。
 - RTU没有事务号，超时隔离仍无法完全辨别任意迟到的相同响应。
-- 虚拟数据区每类256项；广播写入、配置持久化、趋势图、TCP尚未实现。
+- 四类虚拟数据区均支持零基地址 0～65535，采用稀疏存储，未设置地址读作 0；支持起始地址跳转及每页 16/32/64/128/256 项显示。广播写入、配置持久化、趋势图、TCP尚未实现。
 - 故障响应延迟采用串行处理，不是硬件级并行仿真器。
 - 不完整/严重损坏帧的边界只能尽力恢复；保留实际字节不等于能唯一推断原帧。
 - 计划：真实硬件验收、配置持久化、更多格式化能力及持续兼容性测试；以上均为计划。
@@ -118,3 +118,11 @@ EID041-G01官方资料确认的默认参数为地址1、9600、8N1；04读取零
 ## 许可证与第三方资源
 
 项目自身源码采用[MIT许可证](LICENSE)。第三方组件适用各自许可，见[第三方声明](THIRD_PARTY_NOTICES.md)。界面图形由程序绘制，系统字体仅引用名称、不分发字体文件。厂家资料仅链接，不包含PDF或驱动。
+
+## v1.1.0
+
+- 四类虚拟数据区支持完整零基地址0～65535，采用稀疏存储，未设置地址读作0。
+- 支持地址跳转、上一页/下一页及每页16/32/64/128/256项显示。
+- 支持高地址读写，保留主站、从站、响应开关、日志、故障注入、CRC16及报文分析功能。
+- 已知问题：主站功能码输入`03`可能触发整数解析错误，当前请输入`3`规避；本次不修改解析逻辑。
+- 使用`python -m pip install -r requirements-lock.txt`恢复锁定构建依赖，再执行`build.bat`。

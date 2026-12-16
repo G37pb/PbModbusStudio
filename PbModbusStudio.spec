@@ -23,6 +23,7 @@ exe = EXE(
     a.datas,
     [],
     name='PbModbusStudio',
+    version=__import__('os').path.join(SPECPATH, 'version_info.txt'),
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,

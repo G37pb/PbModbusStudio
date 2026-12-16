@@ -31,7 +31,7 @@ class Tests(unittest.TestCase):
         for b in (seal(bytes([2])+res[1:-2]),seal(res[:1]+b'\x03'+res[2:-2])):
             with self.assertRaises(ProtocolError): parse_response(b,req)
     def test_exception(self):
-        with self.assertRaises(ExceptionResponse): self.m.transact(request(1,4,255,2),.05)
+        with self.assertRaises(ExceptionResponse): self.m.transact(seal(bytes.fromhex('01 04 FF FF 00 02')),.05)
     def test_multi_offline_recovery(self):
         for sid in (1,2,3): self.assertEqual(self.m.transact(request(sid,4,0,2),.05),[253,453])
         self.bank.devices[2].online=False

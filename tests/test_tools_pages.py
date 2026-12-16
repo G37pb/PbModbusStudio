@@ -62,7 +62,7 @@ class ToolsUITests(unittest.TestCase):
             for index in (0,2,3,1)*5:a.select_page(index);self.assertEqual(a.mode,1)
             a.bank.devices[1].fault_enabled=False;endpoint.rx.put(frame);wait(lambda:a.slave_metrics[1][1]==1)
             self.assertEqual(a.slave_metrics[1][:3],[1,1,0]);self.assertTrue(endpoint.sent)
-            endpoint.rx.put(request(1,4,255,2));wait(lambda:a.slave_metrics[1][2]==1)
+            endpoint.rx.put(seal(bytes.fromhex('01 04 FF FF 00 02')));wait(lambda:a.slave_metrics[1][2]==1)
             a.devtable.selection_set('2');a.delete_devices();self.assertNotIn(2,a.bank.devices)
             with patch('ui.tools_pages.messagebox.askyesno',return_value=True):a.clear_devices()
             self.assertFalse(a.bank.devices)

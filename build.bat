@@ -6,4 +6,4 @@ if not exist ".venv\Scripts\python.exe" (
 )
 .venv\Scripts\python.exe -m unittest discover -s tests -v
 if errorlevel 1 exit /b 1
-.venv\Scripts\python.exe -m PyInstaller --noconfirm --clean --windowed --onefile --name PbModbusStudio main.py
+.venv\Scripts\python.exe -m PyInstaller --noconfirm --clean --windowed --onefile --name PbModbusStudio --version-file "%~dp0version_info.txt" main.py
